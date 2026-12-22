@@ -4,6 +4,7 @@ import { balanceSummary, deviation, indexDon, kvot, measuredFlow, referenceDon, 
 import { downloadText, projectToCsv } from "@/lib/export";
 import { formatKvot, formatNumber } from "@/lib/format";
 import type { Project, SystemSide } from "@/lib/types";
+import { ReqsExportPanel } from "./ReqsExportPanel";
 
 function SideTable({ title, system }: { title: string; system: SystemSide }) {
   const t = totals(system);
@@ -68,12 +69,13 @@ export function ProtocolView({ project }: { project: Project }) {
         </div>
         <p className="muted small">CSV använder semikolon och UTF-8 med BOM så filen öppnas rätt i svensk Excel. I utskriftsdialogen väljer du Spara som PDF.</p>
       </section>
+      <ReqsExportPanel project={project} />
       <section className="card stack">
         <p className="brand-kicker">STERCO Ventilation Stockholm AB</p>
         <h1>Injusteringsprotokoll</h1>
         <p>{project.name}</p>
-        <p className="muted">{project.address} · {project.client}</p>
-        <p>Datum {project.date} · Aggregat {project.aggregat}</p>
+        <p className="muted">{project.fastighet ? `${project.fastighet} · ` : ""}{project.address} · {project.client}</p>
+        <p>Datum {project.date} · Aggregat {project.aggregat}{project.aggregatBeteckning ? ` (${project.aggregatBeteckning})` : ""}</p>
         <p>Injusterare {project.technician || "–"} · {project.cert || "Ingen behörighet angiven"}</p>
         <p>{balance.label}</p>
         {project.purgeEnabled ? <p>Renblåsningsflöde cirka 10 % är påslaget för roterande VVX. Normalt läckage högst 5 %.</p> : <p>Normalt läckflöde högst cirka 5 %.</p>}

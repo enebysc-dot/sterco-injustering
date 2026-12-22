@@ -14,6 +14,7 @@ export interface Don {
   dp: number | null;
   k: number | null;
   damper: string;
+  matmetod: string;
   note: string;
   status: DonStatus;
   isReference: boolean;
@@ -79,6 +80,8 @@ export interface Project {
   cert: string;
   date: string;
   aggregat: string;
+  aggregatBeteckning: string;
+  fastighet: string;
   rotatingHx: boolean;
   purgeEnabled: boolean;
   notes: string;

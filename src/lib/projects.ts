@@ -1,6 +1,7 @@
 import { sql } from "./db";
 import { createSampleProject, SAMPLE_PROJECT_ID } from "./sample";
 import type { Project, ProjectSummary } from "./types";
+import { normalizeProject } from "./normalize";
 import { assertProjectPayload } from "./validate";
 
 interface ProjectRow {
@@ -15,7 +16,7 @@ function ownerKey(sub: string, stage: string): string {
 }
 
 function parseProject(data: string): Project {
-  return JSON.parse(data) as Project;
+  return normalizeProject(JSON.parse(data) as Project);
 }
 
 export async function listProjects(sub: string, stage: string): Promise<ProjectSummary[]> {
@@ -61,7 +62,7 @@ export async function getProject(sub: string, stage: string, id: string): Promis
 }
 
 export async function saveProject(sub: string, stage: string, input: unknown): Promise<Project> {
-  const project = assertProjectPayload(input);
+  const project = normalizeProject(assertProjectPayload(input));
   const owner = ownerKey(sub, stage);
   const count = await sql<{ n: string | number }>(
     "select count(*)::int as n from projects where owner_sub = $1",

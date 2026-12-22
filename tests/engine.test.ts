@@ -18,6 +18,7 @@ function don(partial: Partial<Don>): Don {
     dp: null,
     k: null,
     damper: "100 %",
+    matmetod: "",
     note: "",
     status: "matt",
     isReference: false,
