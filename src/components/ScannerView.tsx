@@ -1,13 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { emptyDon } from "@/lib/factory";
 import { formatNumber, newId, parseSvNumber } from "@/lib/format";
-import { extractPdfText, protocolImageDataUrl, recognizeImage } from "@/lib/ocr";
+import { extractPdfImport, protocolImageDataUrl, recognizeImage } from "@/lib/ocr";
 import { parseProtocolText } from "@/lib/parse";
+import { summarizeImport } from "@/lib/cad";
 import { EXAMPLE_PROTOCOL_TEXT } from "@/lib/sample";
 import type { AirSide, ImportRow, Project } from "@/lib/types";
 import { cloneProject } from "./project-utils";
+
+function sourceLabel(row: ImportRow): string {
+  if (row.source === "cad") return row.page ? `CAD-ritning s.${row.page}` : "CAD-ritning";
+  if (row.source === "ocr") return "OCR";
+  if (row.source === "text") return "Text/CSV";
+  return "Protokoll";
+}
 
 export function ScannerView({
   project,
@@ -22,18 +30,29 @@ export function ScannerView({
   const [bulkStam, setBulkStam] = useState("");
   const [bulkGren, setBulkGren] = useState("");
   const [bulkSide, setBulkSide] = useState<AirSide | "">("");
+  const [filter, setFilter] = useState<"alla" | "tilluft" | "franluft" | "lag">("alla");
 
-  function applyText(next: string) {
+  function applyText(next: string, source: ImportRow["source"] = "text") {
     setText(next);
-    setRows(parseProtocolText(next));
+    setRows(parseProtocolText(next).map((row) => ({ ...row, source })));
   }
 
   async function onPdf(file: File) {
     setStatus("Läser PDF…");
     try {
-      const result = await extractPdfText(file);
-      applyText(result.text);
-      setStatus(result.scannedPages ? `PDF läst. ${result.scannedPages} sidor tolkades med OCR.` : "PDF läst.");
+      const result = await extractPdfImport(file, setStatus);
+      setText(result.kind === "cad" ? result.rows.map((row) => `${row.designation}  ${row.room}  ${row.qp ?? ""} l/s`).join("\n") : result.text);
+      setRows(result.rows);
+      if (result.kind === "cad") {
+        const sum = summarizeImport(result.rows);
+        setStatus(
+          `CAD-ritning tolkad. ${sum.tilluft} tilluftsdon (${formatNumber(sum.tillQp, 1)} l/s) och ${sum.franluft} frånluftsdon (${formatNumber(sum.franQp, 1)} l/s). Kontrollera raderna innan import.`,
+        );
+      } else if (result.scannedPages) {
+        setStatus(`PDF läst. ${result.scannedPages} sidor tolkades med OCR.`);
+      } else {
+        setStatus("PDF läst.");
+      }
     } catch {
       setStatus("Kunde inte läsa PDF-filen.");
     }
@@ -43,7 +62,7 @@ export function ScannerView({
     setStatus("Kör OCR på bilden…");
     try {
       const ocr = await recognizeImage(file);
-      applyText(ocr);
+      applyText(ocr, "ocr");
       setStatus("OCR klar. Kontrollera raderna innan import.");
     } catch {
       setStatus("OCR misslyckades. Prova en skarpare bild eller klistra in text.");
@@ -52,7 +71,7 @@ export function ScannerView({
 
   async function tryExample() {
     setStatus("Skapar exempelbild och kör OCR…");
-    applyText(EXAMPLE_PROTOCOL_TEXT);
+    applyText(EXAMPLE_PROTOCOL_TEXT, "protokoll");
     const url = protocolImageDataUrl(EXAMPLE_PROTOCOL_TEXT);
     try {
       const ocr = await recognizeImage(url);
@@ -87,8 +106,9 @@ export function ScannerView({
         emptyDon({
           room: row.room,
           designation: row.designation || `D-${gren.don.length + 1}`,
-          donType: side === "tilluft" ? "Tilluftsdon" : "Frånluftsdon",
+          donType: row.donType || (side === "tilluft" ? "Tilluftsdon" : "Frånluftsdon"),
           qp: row.qp,
+          note: row.flowNote ? `Ritning: ${row.flowNote}` : "",
           isReference: gren.don.length === 0,
         }),
       );
@@ -97,11 +117,21 @@ export function ScannerView({
     setStatus("Importerat till mätlistan.");
   }
 
+  const visible = useMemo(() => {
+    return rows.filter((row) => {
+      if (filter === "tilluft" || filter === "franluft") return row.side === filter;
+      if (filter === "lag") return row.confidence === "lag" || row.qp == null;
+      return true;
+    });
+  }, [rows, filter]);
+
+  const summary = summarizeImport(rows);
+
   return (
     <div className="stack">
       <section className="card stack">
         <h2>Skanna / importera</h2>
-        <p className="muted">Läs in ventilationsförteckning, gammalt protokoll eller inklistrad tabell. m³/h räknas om till l/s genom att dela med 3,6.</p>
+        <p className="muted">Läs in ventilationsritning, förteckning, gammalt protokoll eller inklistrad tabell. CAD-ritningar tolkas med läge på don, flöde och rum. m³/h räknas om till l/s genom att dela med 3,6.</p>
         <label className="btn btn-primary btn-block">
           Ladda upp PDF
           <input hidden type="file" accept="application/pdf" onChange={(e) => { const file = e.target.files?.[0]; if (file) void onPdf(file); }} />
@@ -121,16 +151,19 @@ export function ScannerView({
         >
           Testa med exempel-PDF
         </button>
+        {status ? <p className="banner banner-info">{status}</p> : null}
         <label className="field">
           <span>Klistra in text, CSV eller Excel-tabell</span>
           <textarea className="textarea" value={text} onChange={(e) => applyText(e.target.value)} placeholder="TD-1  Sovrum 1  Tilluft  8 l/s" />
         </label>
-        {status ? <p className="banner banner-info">{status}</p> : null}
       </section>
 
       {rows.length ? (
         <section className="card stack">
           <h2>Granska före import</h2>
+          <p className="muted small">
+            {summary.tilluft} tilluft · {formatNumber(summary.tillQp, 1)} l/s · {summary.franluft} frånluft · {formatNumber(summary.franQp, 1)} l/s
+          </p>
           <div className="two">
             <label className="field"><span>Sätt stam på alla</span><input className="input" value={bulkStam} onChange={(e) => setBulkStam(e.target.value)} /></label>
             <label className="field"><span>Sätt gren på alla</span><input className="input" value={bulkGren} onChange={(e) => setBulkGren(e.target.value)} /></label>
@@ -140,22 +173,37 @@ export function ScannerView({
             <button className="tab" aria-pressed={bulkSide === "tilluft"} onClick={() => setBulkSide("tilluft")}>Tilluft</button>
             <button className="tab" aria-pressed={bulkSide === "franluft"} onClick={() => setBulkSide("franluft")}>Frånluft</button>
           </div>
+          <div className="row">
+            <button className="tab" aria-pressed={filter === "alla"} onClick={() => setFilter("alla")}>Alla</button>
+            <button className="tab" aria-pressed={filter === "tilluft"} onClick={() => setFilter("tilluft")}>Tilluft</button>
+            <button className="tab" aria-pressed={filter === "franluft"} onClick={() => setFilter("franluft")}>Frånluft</button>
+            <button className="tab" aria-pressed={filter === "lag"} onClick={() => setFilter("lag")}>Osäkra</button>
+            <button className="btn" onClick={() => setRows((current) => current.filter((row) => row.qp != null && row.confidence !== "lag"))}>Ta bort osäkra</button>
+          </div>
           <div className="stack">
-            {rows.map((row) => (
+            {visible.map((row) => (
               <article key={row.id} className="review-card">
                 <div className="spread">
                   <strong>{row.designation || "Okänt don"}</strong>
-                  <span className="badge badge-i">{row.confidence === "hog" ? "Hög säkerhet" : row.confidence === "medel" ? "Medel" : "Låg säkerhet"}</span>
+                  <span className="row">
+                    <span className={`badge ${row.confidence === "hog" ? "badge-ok" : row.confidence === "medel" ? "badge-warn" : "badge-bad"}`}>
+                      {row.confidence === "hog" ? "Hög säkerhet" : row.confidence === "medel" ? "Medel" : "Låg säkerhet"}
+                    </span>
+                    <span className="badge badge-i">{sourceLabel(row)}</span>
+                  </span>
                 </div>
+                <p className="muted small">{row.donType || "Don"}{row.flowNote ? ` · ${row.flowNote}` : ""}{row.qp != null ? ` · ${formatNumber(row.qp, 1)} l/s` : " · flöde saknas"}</p>
                 <label className="field"><span>Rumsnamn</span><input className="input" value={row.room} onChange={(e) => updateRow(row.id, { room: e.target.value })} /></label>
-                <label className="field"><span>Donbeteckning</span><input className="input" value={row.designation} onChange={(e) => updateRow(row.id, { designation: e.target.value })} /></label>
-                <label className="field">
-                  <span>System</span>
-                  <select className="select" value={row.side} onChange={(e) => updateRow(row.id, { side: e.target.value as AirSide })}>
-                    <option value="tilluft">Tilluft</option>
-                    <option value="franluft">Frånluft</option>
-                  </select>
-                </label>
+                <div className="two">
+                  <label className="field"><span>Donbeteckning</span><input className="input" value={row.designation} onChange={(e) => updateRow(row.id, { designation: e.target.value })} /></label>
+                  <label className="field">
+                    <span>System</span>
+                    <select className="select" value={row.side} onChange={(e) => updateRow(row.id, { side: e.target.value as AirSide })}>
+                      <option value="tilluft">Tilluft</option>
+                      <option value="franluft">Frånluft</option>
+                    </select>
+                  </label>
+                </div>
                 <div className="two">
                   <label className="field"><span>Stam</span><input className="input" value={row.stam} onChange={(e) => updateRow(row.id, { stam: e.target.value })} /></label>
                   <label className="field"><span>Gren</span><input className="input" value={row.gren} onChange={(e) => updateRow(row.id, { gren: e.target.value })} /></label>

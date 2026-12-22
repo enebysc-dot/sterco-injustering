@@ -139,7 +139,12 @@ export function MeasureView({
                         <div className="metric"><p className="label">Kvot f</p><p className="num">{formatKvot(f)}</p></div>
                       </div>
                       {don.method === "pressure" ? <p className="muted small">q_m = k · √Δp räknas ut direkt. {formatFlow(qm)}</p> : null}
-                      <TextField label="Spjälläge" value={don.damper} onChange={(damper) => patchDon(don.id, { damper })} />
+                      <TextField
+                        label="Donöppning / inställning"
+                        placeholder="t.ex. 8 mm / läge 3"
+                        value={don.damper}
+                        onChange={(damper) => patchDon(don.id, { damper })}
+                      />
                       <TextField label="Anteckning" value={don.note} onChange={(note) => patchDon(don.id, { note })} />
                       <div className="row">
                         <button className="btn" onClick={() => onChange(setReference(project, side, gren.id, don.id))}>Sätt som referensdon</button>
@@ -156,7 +161,7 @@ export function MeasureView({
                           Ta bort
                         </button>
                       </div>
-                      {idx?.id === don.id ? <p className="banner banner-info">Indexdon – lämna spjället 100 % öppet när injusteringen är klar.</p> : null}
+                      {idx?.id === don.id ? <p className="banner banner-info">Indexdon – lämna donöppningen 100 % öppen när injusteringen är klar.</p> : null}
                     </article>
                   );
                 })}

@@ -101,6 +101,8 @@ export interface ProjectSummary {
   sample: boolean;
 }
 
+export type ImportSource = "protokoll" | "cad" | "ocr" | "text";
+
 export interface ImportRow {
   id: string;
   room: string;
@@ -113,4 +115,8 @@ export interface ImportRow {
   sourceFlow: number | null;
   confidence: "hog" | "medel" | "lag";
   raw: string;
+  source: ImportSource;
+  donType: string;
+  page: number | null;
+  flowNote: string;
 }

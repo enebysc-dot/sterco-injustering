@@ -233,6 +233,18 @@ html[data-theme="dark"] .badge-r { background: #2c2144; color: #d7c4ff; }
   background: var(--bg);
 }
 
+.review-card .badge-ok,
+.review-card .badge-warn,
+.review-card .badge-bad,
+.review-card .badge-i {
+  white-space: nowrap;
+}
+
+.review-card, .tab, .btn {
+  scroll-margin-top: 150px;
+  scroll-margin-bottom: 96px;
+}
+
 .tab {
   min-height: 44px;
   border-radius: 999px;

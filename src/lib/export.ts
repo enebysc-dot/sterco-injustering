@@ -62,7 +62,7 @@ export function projectToCsv(project: Project): string {
     "qm_l/s",
     "kvot_f",
     "avvikelse_%",
-    "Spjälläge",
+    "Donöppning",
     "Referens",
     "Anteckning",
   ].join(";");

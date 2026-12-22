@@ -14,7 +14,7 @@ function SideTable({ title, system }: { title: string; system: SystemSide }) {
         <table className="data">
           <thead>
             <tr>
-              <th>Don</th><th>Rum</th><th>q_p</th><th>q_m</th><th>Kvot</th><th>Avvikelse</th><th>Spjäll</th><th>Märkning</th>
+              <th>Don</th><th>Rum</th><th>q_p</th><th>q_m</th><th>Kvot</th><th>Avvikelse</th><th>Donöppning</th><th>Märkning</th>
             </tr>
           </thead>
           <tbody>
