@@ -18,6 +18,7 @@ function don(partial: Partial<Don>): Don {
     dp: null,
     k: null,
     damper: "100 %",
+    matmetod: "",
     note: "",
     status: "matt",
     isReference: false,
@@ -83,5 +84,7 @@ test("csv har BOM och semikolon", () => {
   const csv = projectToCsv(createSampleProject());
   assert.equal(csv.startsWith("\uFEFF"), true);
   assert.equal(csv.includes("qp_l/s;"), true);
+  assert.equal(csv.includes("Donöppning"), true);
+  assert.equal(csv.includes("Spjälläge"), false);
   assert.equal(csv.includes("TD-1"), true);
 });

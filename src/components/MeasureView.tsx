@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { emptyDon, emptyGren, emptyStam } from "@/lib/factory";
 import { donBalanceTone, indexDon, kvot, measuredFlow, outsideGross, referenceDon } from "@/lib/engine";
 import { formatFlow, formatKvot, formatNumber } from "@/lib/format";
+import { defaultMatmetod } from "@/lib/normalize";
+import { isReqsMethodCode, REQS_METHODS, reqsMethodLabel } from "@/lib/reqs";
 import type { AirSide, Don, Project } from "@/lib/types";
 import { NumField, TextField } from "./fields";
 import { cloneProject, setReference } from "./project-utils";
@@ -18,6 +21,9 @@ export function MeasureView({
   onSide: (side: AirSide) => void;
   onChange: (project: Project) => void;
 }) {
+  const [bulkMethod, setBulkMethod] = useState(side === "tilluft" ? "ST1" : "ET2");
+  const [bulkCustom, setBulkCustom] = useState("");
+
   function patchDon(donId: string, patch: Partial<Don>) {
     const next = cloneProject(project);
     for (const stam of next[side].stammar) {
@@ -35,9 +41,52 @@ export function MeasureView({
   return (
     <div className="stack">
       <div className="tabs">
-        <button className="tab" aria-pressed={side === "tilluft"} onClick={() => onSide("tilluft")}>Tilluft</button>
-        <button className="tab" aria-pressed={side === "franluft"} onClick={() => onSide("franluft")}>Frånluft</button>
+        <button className="tab" aria-pressed={side === "tilluft"} onClick={() => { onSide("tilluft"); setBulkMethod("ST1"); }}>Tilluft</button>
+        <button className="tab" aria-pressed={side === "franluft"} onClick={() => { onSide("franluft"); setBulkMethod("ET2"); }}>Frånluft</button>
       </div>
+      <section className="card stack">
+        <h2>Mätmetod för {side === "tilluft" ? "tilluft" : "frånluft"}</h2>
+        <p className="muted small">Tom mätmetod blir {side === "tilluft" ? "ST1" : "ET2"} vid REQS-export. Koderna följer SS-EN 16211 / FunkiS REQS.</p>
+        <div className="two">
+          <label className="field">
+            <span>Sätt mätmetod på alla {side === "tilluft" ? "tilluftsdon" : "frånluftsdon"}</span>
+            <select className="select" value={bulkMethod} onChange={(e) => setBulkMethod(e.target.value)} title={reqsMethodLabel(bulkMethod)}>
+              {Array.from(new Set(REQS_METHODS.map((method) => method.group))).map((group) => (
+                <optgroup key={group} label={group}>
+                  {REQS_METHODS.filter((method) => method.group === group).map((method) => (
+                    <option key={method.code} value={method.code} title={method.explanation}>
+                      {method.code} – {method.explanation}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+              <option value="custom">Egen text / egen kod</option>
+            </select>
+          </label>
+          {bulkMethod === "custom" ? <TextField label="Egen mätmetod" value={bulkCustom} onChange={setBulkCustom} placeholder="T.ex. ST1 kompletterad" /> : null}
+        </div>
+        {bulkMethod !== "custom" ? <p className="muted small">{reqsMethodLabel(bulkMethod)}</p> : null}
+        <div className="row">
+          <button className="btn" onClick={() => setBulkMethod("ST1")}>Snabbval ST1</button>
+          <button className="btn" onClick={() => setBulkMethod("ET2")}>Snabbval ET2</button>
+        </div>
+        <button
+          className="btn"
+          onClick={() => {
+            const value = bulkMethod === "custom" ? bulkCustom.trim() : bulkMethod;
+            if (!value) return;
+            const next = cloneProject(project);
+            for (const stam of next[side].stammar) {
+              for (const gren of stam.grenar) {
+                for (const don of gren.don) don.matmetod = value;
+              }
+            }
+            onChange(next);
+          }}
+        >
+          Tillämpa mätmetod på {side === "tilluft" ? "tilluft" : "frånluft"}
+        </button>
+      </section>
       {project[side].stammar.map((stam) => (
         <section key={stam.id} className="card stack">
           <div className="spread">
@@ -122,6 +171,30 @@ export function MeasureView({
                         <TextField label="Dontyp" value={don.donType} onChange={(donType) => patchDon(don.id, { donType })} />
                         <NumField label="Projekterat q_p" suffix="l/s" value={don.qp} onChange={(qp) => patchDon(don.id, { qp: qp ?? 0 })} />
                       </div>
+                      <label className="field">
+                        <span>Mätmetod</span>
+                        <select
+                          className="select"
+                          value={!don.matmetod || isReqsMethodCode(don.matmetod) ? don.matmetod || defaultMatmetod(side, "") : "custom"}
+                          title={reqsMethodLabel(don.matmetod || defaultMatmetod(side, ""))}
+                          onChange={(e) => patchDon(don.id, { matmetod: e.target.value === "custom" ? "Egen metod" : e.target.value })}
+                        >
+                          {Array.from(new Set(REQS_METHODS.map((method) => method.group))).map((group) => (
+                            <optgroup key={group} label={group}>
+                              {REQS_METHODS.filter((method) => method.group === group).map((method) => (
+                                <option key={method.code} value={method.code} title={method.explanation}>
+                                  {method.code} – {method.explanation}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
+                          <option value="custom">Egen text / egen kod</option>
+                        </select>
+                      </label>
+                      <p className="muted small">{reqsMethodLabel(don.matmetod || defaultMatmetod(side, ""))}</p>
+                      {don.matmetod && !isReqsMethodCode(don.matmetod) ? (
+                        <TextField label="Egen mätmetod" value={don.matmetod} onChange={(matmetod) => patchDon(don.id, { matmetod })} />
+                      ) : null}
                       <div className="tabs">
                         <button className="tab" aria-pressed={don.method === "direct"} onClick={() => patchDon(don.id, { method: "direct" })}>Direkt q_m</button>
                         <button className="tab" aria-pressed={don.method === "pressure"} onClick={() => patchDon(don.id, { method: "pressure" })}>Δp + k-faktor</button>
@@ -139,7 +212,12 @@ export function MeasureView({
                         <div className="metric"><p className="label">Kvot f</p><p className="num">{formatKvot(f)}</p></div>
                       </div>
                       {don.method === "pressure" ? <p className="muted small">q_m = k · √Δp räknas ut direkt. {formatFlow(qm)}</p> : null}
-                      <TextField label="Spjälläge" value={don.damper} onChange={(damper) => patchDon(don.id, { damper })} />
+                      <TextField
+                        label="Donöppning / inställning"
+                        placeholder="t.ex. 8 mm / läge 3"
+                        value={don.damper}
+                        onChange={(damper) => patchDon(don.id, { damper })}
+                      />
                       <TextField label="Anteckning" value={don.note} onChange={(note) => patchDon(don.id, { note })} />
                       <div className="row">
                         <button className="btn" onClick={() => onChange(setReference(project, side, gren.id, don.id))}>Sätt som referensdon</button>
@@ -156,7 +234,7 @@ export function MeasureView({
                           Ta bort
                         </button>
                       </div>
-                      {idx?.id === don.id ? <p className="banner banner-info">Indexdon – lämna spjället 100 % öppet när injusteringen är klar.</p> : null}
+                      {idx?.id === don.id ? <p className="banner banner-info">Indexdon – lämna donöppningen 100 % öppen när injusteringen är klar.</p> : null}
                     </article>
                   );
                 })}

@@ -149,11 +149,19 @@ export function parseProtocolText(text: string): ImportRow[] {
       sourceUnit,
       sourceFlow,
       raw: line,
+      source: "protokoll" as const,
+      donType: side === "tilluft" ? "Tilluftsdon" : "Frånluftsdon",
+      page: null,
+      flowNote: "",
     };
     rows.push({
       id: newId("imp"),
       ...draft,
       confidence: confidenceOf(draft),
+      source: "protokoll",
+      donType: side === "tilluft" ? "Tilluftsdon" : "Frånluftsdon",
+      page: null,
+      flowNote: "",
     });
   }
   return rows;

@@ -14,6 +14,7 @@ export interface Don {
   dp: number | null;
   k: number | null;
   damper: string;
+  matmetod: string;
   note: string;
   status: DonStatus;
   isReference: boolean;
@@ -79,6 +80,8 @@ export interface Project {
   cert: string;
   date: string;
   aggregat: string;
+  aggregatBeteckning: string;
+  fastighet: string;
   rotatingHx: boolean;
   purgeEnabled: boolean;
   notes: string;
@@ -90,6 +93,8 @@ export interface Project {
   tilluft: SystemSide;
   franluft: SystemSide;
   updatedAt: string;
+  createdBy?: string;
+  updatedBy?: string;
   sample?: boolean;
 }
 
@@ -98,8 +103,12 @@ export interface ProjectSummary {
   name: string;
   address: string;
   updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
   sample: boolean;
 }
+
+export type ImportSource = "protokoll" | "cad" | "ocr" | "text";
 
 export interface ImportRow {
   id: string;
@@ -113,4 +122,8 @@ export interface ImportRow {
   sourceFlow: number | null;
   confidence: "hog" | "medel" | "lag";
   raw: string;
+  source: ImportSource;
+  donType: string;
+  page: number | null;
+  flowNote: string;
 }

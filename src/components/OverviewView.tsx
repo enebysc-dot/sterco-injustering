@@ -92,12 +92,15 @@ export function OverviewView({
       <section className="card stack">
         <h2>Projektuppgifter</h2>
         <TextField label="Projektnamn" value={project.name} onChange={(name) => onChange({ ...project, name })} />
+        <TextField label="Fastighetsbeteckning" value={project.fastighet} onChange={(fastighet) => onChange({ ...project, fastighet })} placeholder="T.ex. Exempel 1:12" />
         <TextField label="Adress" value={project.address} onChange={(address) => onChange({ ...project, address })} />
         <TextField label="Beställare" value={project.client} onChange={(client) => onChange({ ...project, client })} />
         <TextField label="Aggregat" value={project.aggregat} onChange={(aggregat) => onChange({ ...project, aggregat })} />
+        <TextField label="Aggregatbeteckning" value={project.aggregatBeteckning} onChange={(aggregatBeteckning) => onChange({ ...project, aggregatBeteckning })} placeholder="T.ex. LB01 eller FTX01" />
         <TextField label="Injusterare" value={project.technician} onChange={(technician) => onChange({ ...project, technician })} />
         <TextField label="Certifikat / behörighet" value={project.cert} onChange={(cert) => onChange({ ...project, cert })} />
         <TextField label="Datum" value={project.date} onChange={(date) => onChange({ ...project, date })} />
+        <p className="muted small">Skapad av {project.createdBy || "okänd"} · senast ändrad av {project.updatedBy || "okänd"}</p>
       </section>
     </div>
   );

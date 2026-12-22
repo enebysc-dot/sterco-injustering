@@ -28,6 +28,7 @@ export function emptyDon(partial?: Partial<Don>): Don {
     dp: null,
     k: null,
     damper: "100 %",
+    matmetod: "",
     note: "",
     status: "omatt",
     isReference: false,
@@ -70,6 +71,8 @@ export function emptyProject(name = "Nytt injusteringsprojekt"): Project {
     cert: "",
     date: todayIso(),
     aggregat: "FTX",
+    aggregatBeteckning: "",
+    fastighet: "",
     rotatingHx: true,
     purgeEnabled: false,
     notes: "",
@@ -93,5 +96,7 @@ export function emptyProject(name = "Nytt injusteringsprojekt"): Project {
     tilluft: emptySide(),
     franluft: emptySide(),
     updatedAt: new Date().toISOString(),
+    createdBy: "",
+    updatedBy: "",
   };
 }
