@@ -1,14 +1,13 @@
-import { isProjectAdmin } from "./access";
 import { deleteProject } from "./projects";
-import type { VerifiedIdentity } from "../../cursor/identity";
+import type { TeamSession } from "./session";
 
 export async function deleteProjectForViewer(
-  identity: VerifiedIdentity,
+  session: TeamSession,
   id: string,
 ): Promise<{ status: 204 | 403; error?: string }> {
-  if (!isProjectAdmin(identity)) {
+  if (session.role !== "admin") {
     return { status: 403, error: "Endast admin kan ta bort projekt." };
   }
-  await deleteProject(identity, id);
+  await deleteProject(id);
   return { status: 204 };
 }

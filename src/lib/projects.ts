@@ -1,10 +1,9 @@
 import { sql } from "./db";
-import { viewerLabel } from "./access";
 import { normalizeProject } from "./normalize";
 import { createSampleProject, SAMPLE_PROJECT_ID } from "./sample";
+import type { TeamSession } from "./session";
 import type { Project, ProjectSummary } from "./types";
 import { assertProjectPayload } from "./validate";
-import type { VerifiedIdentity } from "../../cursor/identity";
 
 interface ProjectRow {
   id: string;
@@ -15,29 +14,22 @@ interface ProjectRow {
   updated_by?: string;
 }
 
-function sharedKey(stage: string): string {
-  return stage === "preview" ? "preview:shared" : "shared";
-}
-
-function legacyOwnerKey(sub: string, stage: string): string {
-  return stage === "preview" ? `preview:${sub}` : sub;
-}
+const SHARED = "shared";
 
 function parseProject(data: string): Project {
   return normalizeProject(JSON.parse(data) as Project);
 }
 
-function stamp(project: Project, identity: VerifiedIdentity, existing?: Project | null): Project {
-  const label = viewerLabel(identity);
+function stamp(project: Project, session: TeamSession, existing?: Project | null): Project {
   return {
     ...project,
-    createdBy: existing?.createdBy || project.createdBy || label,
-    updatedBy: label,
+    createdBy: existing?.createdBy || project.createdBy || session.name,
+    updatedBy: session.name,
     updatedAt: new Date().toISOString(),
   };
 }
 
-async function writeShared(stage: string, project: Project): Promise<void> {
+async function writeShared(project: Project): Promise<void> {
   await sql(
     `insert into projects (id, owner_sub, name, data, updated_at, created_by, updated_by)
      values ($1, $2, $3, $4, $5, $6, $7)
@@ -50,7 +42,7 @@ async function writeShared(stage: string, project: Project): Promise<void> {
      where projects.owner_sub = $2`,
     [
       project.id,
-      sharedKey(stage),
+      SHARED,
       project.name.slice(0, 160),
       JSON.stringify(project),
       project.updatedAt,
@@ -60,49 +52,46 @@ async function writeShared(stage: string, project: Project): Promise<void> {
   );
 }
 
-async function migrateLegacyProjects(sub: string, stage: string): Promise<void> {
+async function migrateLegacyProjects(): Promise<void> {
   const legacy = await sql<ProjectRow>(
-    "select id, name, data, updated_at from projects where owner_sub = $1",
-    [legacyOwnerKey(sub, stage)],
+    "select id, name, data, updated_at from projects where owner_sub <> $1 and owner_sub <> $2",
+    [SHARED, "preview:shared"],
   );
   for (const row of legacy) {
-    const existing = await sql<{ id: string }>(
-      "select id from projects where owner_sub = $1 and id = $2",
-      [sharedKey(stage), row.id],
-    );
+    const existing = await sql<{ id: string }>("select id from projects where owner_sub = $1 and id = $2", [SHARED, row.id]);
     if (existing[0]) continue;
     const project = parseProject(row.data);
     project.id = row.id;
     project.createdBy = project.createdBy || "Importerad";
     project.updatedBy = project.updatedBy || "Importerad";
-    await writeShared(stage, project);
+    await writeShared(project);
   }
 }
 
-async function seedSample(stage: string): Promise<void> {
+async function seedSample(): Promise<void> {
   const sample = createSampleProject();
-  sample.id = `${SAMPLE_PROJECT_ID}_${sharedKey(stage)}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
+  sample.id = `${SAMPLE_PROJECT_ID}_${SHARED}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
   sample.createdBy = "Exempel";
   sample.updatedBy = "Exempel";
   await sql(
     `insert into projects (id, owner_sub, name, data, updated_at, created_by, updated_by)
      values ($1, $2, $3, $4, $5, $6, $7)
      on conflict (id) do nothing`,
-    [sample.id, sharedKey(stage), sample.name, JSON.stringify(sample), sample.updatedAt, "Exempel", "Exempel"],
+    [sample.id, SHARED, sample.name, JSON.stringify(sample), sample.updatedAt, "Exempel", "Exempel"],
   );
 }
 
-export async function listProjects(identity: VerifiedIdentity): Promise<ProjectSummary[]> {
-  await migrateLegacyProjects(identity.sub, identity.stage);
+export async function listProjects(): Promise<ProjectSummary[]> {
+  await migrateLegacyProjects();
   let rows = await sql<ProjectRow>(
     "select id, name, data, updated_at, created_by, updated_by from projects where owner_sub = $1 order by updated_at desc",
-    [sharedKey(identity.stage)],
+    [SHARED],
   );
   if (rows.length === 0) {
-    await seedSample(identity.stage);
+    await seedSample();
     rows = await sql<ProjectRow>(
       "select id, name, data, updated_at, created_by, updated_by from projects where owner_sub = $1 order by updated_at desc",
-      [sharedKey(identity.stage)],
+      [SHARED],
     );
   }
   return rows.map((row) => {
@@ -119,11 +108,11 @@ export async function listProjects(identity: VerifiedIdentity): Promise<ProjectS
   });
 }
 
-export async function getProject(identity: VerifiedIdentity, id: string): Promise<Project | null> {
-  await migrateLegacyProjects(identity.sub, identity.stage);
+export async function getProject(id: string): Promise<Project | null> {
+  await migrateLegacyProjects();
   const rows = await sql<ProjectRow>(
     "select id, name, data, updated_at, created_by, updated_by from projects where owner_sub = $1 and id = $2",
-    [sharedKey(identity.stage), id],
+    [SHARED, id],
   );
   if (!rows[0]) return null;
   const project = parseProject(rows[0].data);
@@ -133,23 +122,20 @@ export async function getProject(identity: VerifiedIdentity, id: string): Promis
   return project;
 }
 
-export async function saveProject(identity: VerifiedIdentity, input: unknown): Promise<Project> {
+export async function saveProject(session: TeamSession, input: unknown): Promise<Project> {
   const incoming = normalizeProject(assertProjectPayload(input));
-  const existing = await getProject(identity, incoming.id);
-  const count = await sql<{ n: string | number }>(
-    "select count(*)::int as n from projects where owner_sub = $1",
-    [sharedKey(identity.stage)],
-  );
+  const existing = await getProject(incoming.id);
+  const count = await sql<{ n: string | number }>("select count(*)::int as n from projects where owner_sub = $1", [SHARED]);
   if (!existing && Number(count[0]?.n ?? 0) >= 200) {
     throw new Error("Högst 200 projekt kan sparas.");
   }
-  const project = stamp(incoming, identity, existing);
-  await writeShared(identity.stage, project);
-  const saved = await getProject(identity, project.id);
+  const project = stamp(incoming, session, existing);
+  await writeShared(project);
+  const saved = await getProject(project.id);
   if (!saved) throw new Error("Kunde inte spara projektet.");
   return saved;
 }
 
-export async function deleteProject(identity: VerifiedIdentity, id: string): Promise<void> {
-  await sql("delete from projects where owner_sub = $1 and id = $2", [sharedKey(identity.stage), id]);
+export async function deleteProject(id: string): Promise<void> {
+  await sql("delete from projects where owner_sub = $1 and id = $2", [SHARED, id]);
 }

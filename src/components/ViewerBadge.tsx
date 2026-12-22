@@ -39,7 +39,14 @@ export function ViewerBadge({ viewer }: { viewer: ViewerInfo | null }) {
         <span className="small">{viewer.name}</span>
         {viewer.admin ? <span className="badge badge-i">Admin</span> : null}
       </span>
-      {viewer.email ? <span className="muted small">{viewer.email}</span> : null}
+      <button
+        className="btn"
+        onClick={() => {
+          void fetch("/api/logout", { method: "POST" }).then(() => window.location.reload());
+        }}
+      >
+        Logga ut
+      </button>
     </div>
   );
 }

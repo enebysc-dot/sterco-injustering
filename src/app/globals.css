@@ -281,6 +281,10 @@ html[data-theme="dark"] .badge-r { background: #2c2144; color: #d7c4ff; }
   max-width: 42vw;
 }
 
+.login-card {
+  margin-top: 24px;
+}
+
 .topbar .btn {
   min-height: 40px;
   padding: 0 12px;
