@@ -41,6 +41,8 @@ export function normalizeProject(project: Project): Project {
     aggregatBeteckning: project.aggregatBeteckning || (sample ? "FTX01" : ""),
     tilluft: normalizeSide(project.tilluft),
     franluft: normalizeSide(project.franluft),
+    createdBy: project.createdBy ?? "",
+    updatedBy: project.updatedBy ?? "",
   };
 }
 

@@ -9,6 +9,7 @@ import { MeasureView } from "./MeasureView";
 import { OverviewView } from "./OverviewView";
 import { ProtocolView } from "./ProtocolView";
 import { ScannerView } from "./ScannerView";
+import { useViewer, ViewerBadge } from "./ViewerBadge";
 
 type View = "oversikt" | "matlista" | "copilot" | "skanna" | "protokoll";
 
@@ -20,6 +21,7 @@ export function ProjectApp({ projectId, view }: { projectId: string; view: View 
   const [status, setStatus] = useState("Laddar…");
   const [error, setError] = useState("");
   const timer = useRef<number | null>(null);
+  const viewer = useViewer();
 
   useEffect(() => {
     const theme = localStorage.getItem("sterco-theme");
@@ -99,6 +101,7 @@ export function ProjectApp({ projectId, view }: { projectId: string; view: View 
           <h1 className="brand-title">{project.name}</h1>
         </div>
         <div className="row no-print">
+          <ViewerBadge viewer={viewer} />
           <span className="small muted">{status}</span>
           <button
             className="btn"

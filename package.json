@@ -9,7 +9,7 @@
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test tests/engine.test.ts tests/cad.test.ts tests/reqs.test.ts"
+    "test": "tsx --test tests/engine.test.ts tests/cad.test.ts tests/reqs.test.ts tests/access.test.ts tests/shared-projects.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

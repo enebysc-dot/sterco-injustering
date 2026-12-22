@@ -93,6 +93,8 @@ export interface Project {
   tilluft: SystemSide;
   franluft: SystemSide;
   updatedAt: string;
+  createdBy?: string;
+  updatedBy?: string;
   sample?: boolean;
 }
 
@@ -101,6 +103,8 @@ export interface ProjectSummary {
   name: string;
   address: string;
   updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
   sample: boolean;
 }
 

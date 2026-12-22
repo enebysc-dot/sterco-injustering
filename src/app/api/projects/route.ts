@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
   try {
-    const projects = await listProjects(identity.sub, identity.stage);
+    const projects = await listProjects(identity);
     return json({ projects });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Kunde inte läsa projekt.";
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as { name?: string; project?: unknown };
     const project = body.project ?? emptyProject(typeof body.name === "string" && body.name.trim() ? body.name.trim() : undefined);
-    const saved = await saveProject(identity.sub, identity.stage, project);
+    const saved = await saveProject(identity, project);
     return json({ project: saved }, 201);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Kunde inte skapa projekt.";

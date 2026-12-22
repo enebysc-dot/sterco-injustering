@@ -96,5 +96,7 @@ export function emptyProject(name = "Nytt injusteringsprojekt"): Project {
     tilluft: emptySide(),
     franluft: emptySide(),
     updatedAt: new Date().toISOString(),
+    createdBy: "",
+    updatedBy: "",
   };
 }

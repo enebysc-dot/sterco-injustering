@@ -1,5 +1,6 @@
 import { requireIdentity } from "../../../../../cursor/identity";
-import { deleteProject, getProject, saveProject } from "@/lib/projects";
+import { deleteProjectForViewer } from "@/lib/project-delete";
+import { getProject, saveProject } from "@/lib/projects";
 
 function json(data: unknown, status = 200) {
   return Response.json(data, {
@@ -12,7 +13,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
   const { id } = await context.params;
-  const project = await getProject(identity.sub, identity.stage, id);
+  const project = await getProject(identity, id);
   if (!project) return json({ error: "Projektet hittades inte." }, 404);
   return json({ project });
 }
@@ -25,7 +26,7 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
     const body = (await request.json()) as { project?: unknown };
     const incoming = body.project;
     if (!incoming || typeof incoming !== "object") return json({ error: "Ogiltigt projekt." }, 400);
-    const saved = await saveProject(identity.sub, identity.stage, { ...(incoming as object), id });
+    const saved = await saveProject(identity, { ...(incoming as object), id });
     return json({ project: saved });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Kunde inte spara.";
@@ -37,6 +38,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
   const { id } = await context.params;
-  await deleteProject(identity.sub, identity.stage, id);
+  const result = await deleteProjectForViewer(identity, id);
+  if (result.status === 403) return json({ error: result.error }, 403);
   return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } });
 }

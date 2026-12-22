@@ -273,6 +273,30 @@ html[data-theme="dark"] .badge-r { background: #2c2144; color: #d7c4ff; }
   background: var(--ok-bg);
 }
 
+.viewer-badge {
+  display: grid;
+  gap: 0;
+  justify-items: end;
+  text-align: right;
+  max-width: 42vw;
+}
+
+.topbar .btn {
+  min-height: 40px;
+  padding: 0 12px;
+}
+
+@media (max-width: 799px) {
+  .topbar {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .topbar .row {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 .tab {
   min-height: 44px;
   border-radius: 999px;

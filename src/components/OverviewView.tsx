@@ -100,6 +100,7 @@ export function OverviewView({
         <TextField label="Injusterare" value={project.technician} onChange={(technician) => onChange({ ...project, technician })} />
         <TextField label="Certifikat / behörighet" value={project.cert} onChange={(cert) => onChange({ ...project, cert })} />
         <TextField label="Datum" value={project.date} onChange={(date) => onChange({ ...project, date })} />
+        <p className="muted small">Skapad av {project.createdBy || "okänd"} · senast ändrad av {project.updatedBy || "okänd"}</p>
       </section>
     </div>
   );
